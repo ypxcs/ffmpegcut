@@ -102,7 +102,7 @@ function RemuxState(props: { error?: string; progress: number | null }) {
           <>
             <span class="text-caption text-white/70">Preparing preview…</span>
             <Progress
-              value={props.progress}
+              value={(props.progress ?? 0) / 100}
               indeterminate={props.progress == null}
               class="bg-white/15"
             />

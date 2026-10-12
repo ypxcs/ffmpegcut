@@ -23,6 +23,29 @@ fn needs_remux(path: &str) -> bool {
         .unwrap_or(false)
 }
 
+fn cleanup_stale_temp_files() {
+    let dir = std::env::temp_dir();
+    let Ok(entries) = std::fs::read_dir(&dir) else {
+        return;
+    };
+    let self_marker = format!("_{}_", std::process::id());
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let Some(name) = name.to_str() else {
+            continue;
+        };
+        let is_preview = name.starts_with("ffmpegcut_preview_") && name.ends_with(".mp4");
+        let is_concat = name.starts_with("ffmpegcut_concat_") && name.ends_with(".txt");
+        if !is_preview && !is_concat {
+            continue;
+        }
+        if is_preview && name.contains(&self_marker) {
+            continue;
+        }
+        let _ = std::fs::remove_file(entry.path());
+    }
+}
+
 fn parse_ffmpeg_time(s: &str) -> Option<f64> {
     let parts: Vec<&str> = s.split(':').collect();
     if parts.len() != 3 {
@@ -115,8 +138,7 @@ async fn generate_preview(
     ));
     let out_str = out_path.to_string_lossy().to_string();
  
-    // Fetch duration via ffprobe for progress calculation.
-    let duration = app
+    let (duration, audio_codec) = app
         .shell()
         .sidecar("ffprobe")
         .map_err(|e| e.to_string())?
@@ -125,6 +147,7 @@ async fn generate_preview(
             "quiet",
             "-print_format",
             "json",
+            "-show_streams",
             "-show_format",
             &path,
         ])
@@ -135,38 +158,58 @@ async fn generate_preview(
         .and_then(|output| {
             let stdout = String::from_utf8_lossy(&output.stdout);
             let parsed: Value = serde_json::from_str(&stdout).ok()?;
-            parsed["format"]["duration"]
+            let duration = parsed["format"]["duration"]
                 .as_str()
                 .and_then(|d| d.parse::<f64>().ok())
+                .unwrap_or(0.0);
+            let audio_codec = parsed["streams"].as_array().and_then(|streams| {
+                streams
+                    .iter()
+                    .find(|s| s["codec_type"].as_str() == Some("audio"))
+                    .and_then(|s| s["codec_name"].as_str())
+                    .map(str::to_string)
+            });
+            Some((duration, audio_codec))
         })
-        .unwrap_or(0.0);
+        .unwrap_or((0.0, None));
+
+    let mut args: Vec<String> = vec![
+        "-y".into(),
+        "-i".into(),
+        path.clone(),
+        "-progress".into(),
+        "pipe:1".into(),
+        "-map".into(),
+        "0:v:0".into(),
+    ];
+    if audio_codec.is_some() {
+        args.push("-map".into());
+        args.push("0:a:0".into());
+    }
+    args.push("-c:v".into());
+    args.push("copy".into());
+    match audio_codec.as_deref() {
+        Some("aac") | Some("mp3") => {
+            args.push("-c:a".into());
+            args.push("copy".into());
+        }
+        Some(_) => {
+            args.push("-c:a".into());
+            args.push("aac".into());
+            args.push("-ac".into());
+            args.push("2".into());
+            args.push("-b:a".into());
+            args.push("192k".into());
+        }
+        None => {}
+    }
+    args.push(out_str.clone());
 
     let (mut rx, child) = app
         .shell()
         .sidecar("ffmpeg")
         .map_err(|e| e.to_string())?
-        .args([
-            "-y",
-            "-i",
-            &path,
-            "-progress",
-            "pipe:1",
-            "-map",
-            "0:v:0",
-            "-map",
-            "0:a:0",
-            "-c:v",
-            "copy",
-            "-c:a",
-            "aac",
-            "-ac",
-            "2",
-            "-b:a",
-            "192k",
-            "-movflags",
-            "+faststart",
-            &out_str,
-        ])
+        .args(&args)
         .spawn()
         .map_err(|e| e.to_string())?;
  
@@ -608,6 +651,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let handle = app.handle().clone();
+            cleanup_stale_temp_files();
             // let port = tauri::async_runtime::block_on(async move {
             //     video_server::start_server().await
             // });

@@ -434,7 +434,7 @@ export default function Home() {
         >
           <Show when={exporting()}>
             <Progress
-              value={exportProgress()}
+              value={(exportProgress() ?? 0) / 100}
               indeterminate={exportProgress() == null}
               class="max-w-[240px]"
             />
