@@ -1,5 +1,5 @@
 import { Show, type JSX } from "solid-js";
-import { X } from "lucide-solid";
+import X from "lucide-solid/icons/x";
 import type { ExportOptions } from "../../lib/tauri";
 import { IconButton } from "../ui/Button";
 import { Select } from "../ui/Select";

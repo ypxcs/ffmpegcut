@@ -1,5 +1,5 @@
 import { splitProps, type ComponentProps } from "solid-js";
-import { ChevronDown } from "lucide-solid";
+import ChevronDown from "lucide-solid/icons/chevron-down";
 import { cn } from "../../lib/cn";
 
 export function Select(props: ComponentProps<"select">) {

@@ -1,5 +1,6 @@
 import { Show } from "solid-js";
-import { Film, FolderOpen } from "lucide-solid";
+import Film from "lucide-solid/icons/film";
+import FolderOpen from "lucide-solid/icons/folder-open";
 import { Button } from "../ui/Button";
 import { Progress } from "../ui/Progress";
 import { cn } from "../../lib/cn";

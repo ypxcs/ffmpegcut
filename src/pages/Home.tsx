@@ -8,7 +8,9 @@ import {
 } from "solid-js";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { Info, Plus, X } from "lucide-solid";
+import Info from "lucide-solid/icons/info";
+import Plus from "lucide-solid/icons/plus";
+import X from "lucide-solid/icons/x";
 import {
   pickVideo,
   pickOutputPath,

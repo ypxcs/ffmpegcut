@@ -1,5 +1,7 @@
 import { For, Show } from "solid-js";
-import { ChevronLeft, ChevronRight, X } from "lucide-solid";
+import ChevronLeft from "lucide-solid/icons/chevron-left";
+import ChevronRight from "lucide-solid/icons/chevron-right";
+import X from "lucide-solid/icons/x";
 import { IconButton } from "../ui/Button";
 import { cn } from "../../lib/cn";
 

@@ -1,5 +1,9 @@
 import { Show } from "solid-js";
-import { Download, RotateCcw, Scissors, Settings, X } from "lucide-solid";
+import Download from "lucide-solid/icons/download";
+import RotateCcw from "lucide-solid/icons/rotate-ccw";
+import Scissors from "lucide-solid/icons/scissors";
+import Settings from "lucide-solid/icons/settings";
+import X from "lucide-solid/icons/x";
 import type { ExportOptions } from "../../lib/tauri";
 import { Button, IconButton } from "../ui/Button";
 import { ThemeToggle } from "../ui/ThemeToggle";

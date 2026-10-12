@@ -1,5 +1,9 @@
 import { createSignal, For, type JSX } from "solid-js";
-import { Download, Plus, Scissors, Star, Wand2 } from "lucide-solid";
+import Download from "lucide-solid/icons/download";
+import Plus from "lucide-solid/icons/plus";
+import Scissors from "lucide-solid/icons/scissors";
+import Star from "lucide-solid/icons/star";
+import Wand2 from "lucide-solid/icons/wand-sparkles";
 import { Button, IconButton } from "../components/ui/Button";
 import { Select } from "../components/ui/Select";
 import { Toggle } from "../components/ui/Toggle";

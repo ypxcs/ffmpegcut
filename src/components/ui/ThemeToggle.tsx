@@ -1,5 +1,7 @@
 import { Show } from "solid-js";
-import { Monitor, Moon, Sun } from "lucide-solid";
+import Monitor from "lucide-solid/icons/monitor";
+import Moon from "lucide-solid/icons/moon";
+import Sun from "lucide-solid/icons/sun";
 import { Button } from "./Button";
 import { cycleTheme, themePreference } from "../../lib/theme";
 
