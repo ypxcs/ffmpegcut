@@ -55,9 +55,18 @@ The aarch64 (Apple Silicon) `ffmpeg`/`ffprobe` sidecars ship committed in the re
 
 1. Open the Actions tab → "release" workflow → "Run workflow".
 2. Enter a tag (default `v0.1.0`) and click run.
-3. The workflow builds an **aarch64-only** `.dmg` (Apple Silicon) and attaches it to a new GitHub Release. Intel Macs are not supported.
+3. The workflow builds an **aarch64-only** bundle (Apple Silicon), ad-hoc signs it, and attaches a zipped `.app` (`ffmpegcut-macos-aarch64.app.zip`) to a new GitHub Release. Intel Macs are not supported.
 
-**⚠️ The released DMG is unsigned and will not run as downloaded.** macOS Gatekeeper blocks unsigned, unnotarized apps from launching, and right-click → Open will not bypass this for a fresh download from the internet. The CI-built DMG is provided for reference/distribution scaffolding only — to actually run the app, build it locally on your own machine (see below), which produces a binary macOS will let you open.
+**⚠️ The released app is ad-hoc signed (not notarized), so Gatekeeper blocks the first launch.** The app is launchable once you allow it:
+
+1. Download and unzip `ffmpegcut-macos-aarch64.app.zip`.
+2. Optionally move `ffmpegcut.app` to `/Applications`.
+3. First launch — use one of:
+   - Right-click `ffmpegcut.app` → **Open** → **Open**, or
+   - **System Settings → Privacy & Security** → **Open Anyway** (after a blocked attempt), or
+   - `xattr -dr com.apple.quarantine /Applications/ffmpegcut.app`
+
+The CI build is unsigned for distribution and provided as release scaffolding; building locally (below) produces an app macOS opens without the Gatekeeper prompt.
 
 ### Locally
 
