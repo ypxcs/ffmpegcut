@@ -1,5 +1,14 @@
-import { createSignal, createResource, createMemo, For, onCleanup } from "solid-js";
+import {
+  createSignal,
+  createResource,
+  createMemo,
+  onMount,
+  onCleanup,
+  Show,
+} from "solid-js";
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { Info, Plus, X } from "lucide-solid";
 import {
   pickVideo,
   pickOutputPath,
@@ -12,53 +21,35 @@ import {
   cancelPreview,
   cancelExport,
   cutVideoSegments,
+  type ExportOptions,
 } from "../lib/tauri";
 import Timeline, { type Segment } from "../components/Timeline";
+import Topbar from "../components/editor/Topbar";
+import Preview from "../components/editor/Preview";
+import SegmentsRail, {
+  type SegmentRow,
+} from "../components/editor/SegmentsRail";
+import { Button, IconButton } from "../components/ui/Button";
+import { Progress } from "../components/ui/Progress";
+import { Toggle } from "../components/ui/Toggle";
+import { cn } from "../lib/cn";
+import {
+  fileName,
+  fileExt,
+  formatDuration,
+  deriveOutputName,
+  formatFileSize,
+  formatClock,
+} from "../lib/format";
 
-function fileName(path: string): string {
-  const lastSep = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
-  return path.slice(lastSep + 1);
-}
-
-function fileExt(path: string): string {
-  const dot = path.lastIndexOf(".");
-  return dot >= 0 ? path.slice(dot + 1).toUpperCase() : "";
-}
-
-function formatDuration(s: number, fps?: number): string {
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const sec = Math.floor(s % 60);
-  const prefix = h > 0 ? `${h}:${m.toString().padStart(2, "0")}` : `${m}`;
-  if (fps && fps > 0) {
-    const frame = Math.round((s % 1) * fps);
-    return `${prefix}:${sec.toString().padStart(2, "0")}:${frame.toString().padStart(2, "0")}`;
-  }
-  return `${prefix}:${sec.toString().padStart(2, "0")}`;
-}
-
-function deriveOutputName(input: string): string {
-  const name = fileName(input);
-  const dot = name.lastIndexOf(".");
-  if (dot < 0) return `${name}_cut.mp4`;
-  return `${name.slice(0, dot)}_cut${name.slice(dot)}`;
-}
-
-function formatFileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  const kb = bytes / 1024;
-  if (kb < 1024) return `${kb.toFixed(1)} KB`;
-  const mb = kb / 1024;
-  if (mb < 1024) return `${mb.toFixed(1)} MB`;
-  return `${(mb / 1024).toFixed(1)} GB`;
-}
-
-function formatClock(sec: number): string {
-  const s = Math.max(0, Math.round(sec));
-  const m = Math.floor(s / 60);
-  const rem = s % 60;
-  return `${m}:${rem.toString().padStart(2, "0")}`;
-}
+const DEFAULT_EXPORT_OPTIONS: ExportOptions = {
+  mode: "copy",
+  codec: "h264",
+  bitrate: "auto",
+  crf: 18,
+  frameRate: null,
+  resolution: "original",
+};
 
 export default function Home() {
   const [videoPath, setVideoPath] = createSignal<string | null>(null);
@@ -75,15 +66,7 @@ export default function Home() {
   } | null>(null);
   let exportStatusTimer: ReturnType<typeof setTimeout> | undefined;
   const [showExportOptions, setShowExportOptions] = createSignal(false);
-  const DEFAULT_EXPORT_OPTIONS = {
-    mode: "copy" as "copy" | "encode",
-    codec: "h264" as "h264" | "h265",
-    bitrate: "auto",
-    crf: 18,
-    frameRate: null as number | null,
-    resolution: "original",
-  };
-  const [exportOptions, setExportOptions] = createSignal({
+  const [exportOptions, setExportOptions] = createSignal<ExportOptions>({
     ...DEFAULT_EXPORT_OPTIONS,
   });
   const [fileSize, setFileSize] = createSignal<number | null>(null);
@@ -100,16 +83,19 @@ export default function Home() {
   const [exportRemaining, setExportRemaining] = createSignal<number | null>(
     null,
   );
+  const [railCollapsed, setRailCollapsed] = createSignal(false);
+  const [hoveredSegment, setHoveredSegment] = createSignal<string | null>(null);
+  const [dragActive, setDragActive] = createSignal(false);
   let exportStart = 0;
   let cancelRequested = false;
+  let videoRef: HTMLVideoElement | undefined;
+  let idCounter = 0;
 
-  // const [videoUrl] = createResource(videoPath, (path) => getVideoUrl(path));
   const [previewPath] = createResource(videoPath, (path) =>
     generatePreview(path),
   );
   const [videoUrl] = createResource(previewPath, (path) => getVideoUrl(path));
 
-  // Listen for preview progress events from the backend.
   const unlisten = listen<number>("preview-progress", (event) => {
     setPreviewProgress(event.payload);
   });
@@ -130,13 +116,10 @@ export default function Home() {
     });
   });
 
-  let videoRef: HTMLVideoElement | undefined;
-  let idCounter = 0;
+  const frameStep = () => (frameRate() > 0 ? 1 / frameRate() : 0.04);
 
-  const handleOpenVideo = async () => {
+  const loadVideo = async (path: string) => {
     setPreviewProgress(null);
-    const path = await pickVideo();
-    if (!path) return;
     try {
       const dur = await getDuration(path);
       const size = await getFileSize(path);
@@ -144,6 +127,7 @@ export default function Home() {
       const kf = await getKeyframes(path).catch(() => []);
       setVideoPath(path);
       setDuration(dur);
+      setSelectedStart(0);
       setSelectedEnd(dur);
       setFileSize(size);
       setFrameRate(fps);
@@ -152,6 +136,13 @@ export default function Home() {
     } catch (e) {
       alert(`Could not open video: ${e}`);
     }
+  };
+
+  const handleOpenVideo = async () => {
+    setPreviewProgress(null);
+    const path = await pickVideo();
+    if (!path) return;
+    await loadVideo(path);
   };
 
   const handleReset = () => {
@@ -205,14 +196,29 @@ export default function Home() {
     }
   };
 
+  const handleCancelExport = () => {
+    cancelRequested = true;
+    cancelExport().catch(() => {});
+    showExportStatus("Export cancelled");
+  };
+
   const showExportStatus = (message: string, isError = false) => {
     clearTimeout(exportStatusTimer);
     setExportStatus({ message, isError });
     exportStatusTimer = setTimeout(() => setExportStatus(null), 4000);
   };
 
+  const toggleExportOptions = () => {
+    if (showExportOptions()) {
+      setShowExportOptions(false);
+      setExportOptions({ ...DEFAULT_EXPORT_OPTIONS });
+    } else {
+      setShowExportOptions(true);
+    }
+  };
+
   const canExport = () => segments().length > 0;
-  const canAddSegment = () => videoPath() && selectedStart() < selectedEnd();
+  const canAddSegment = () => !!videoPath() && selectedStart() < selectedEnd();
 
   const addSegment = () => {
     if (!canAddSegment()) return;
@@ -275,386 +281,275 @@ export default function Home() {
     return total;
   });
 
+  const totalLabel = createMemo(() => {
+    const total = totalEstimate();
+    return total == null ? "—" : `~${formatFileSize(total)}`;
+  });
+
+  const rows = createMemo<SegmentRow[]>(() =>
+    segments().map((seg) => {
+      const estimate = estimateBytes(seg.start, seg.end);
+      return {
+        id: seg.id,
+        range: `${formatDuration(seg.start, frameRate())} → ${formatDuration(
+          seg.end,
+          frameRate(),
+        )}`,
+        size: estimate == null ? null : `~${formatFileSize(estimate)}`,
+      };
+    }),
+  );
+
+  const meta = createMemo(() => {
+    if (!videoPath()) return [] as string[];
+    const items: string[] = [formatDuration(duration(), frameRate())];
+    if (videoWidth() > 0 && videoHeight() > 0) {
+      items.push(`${videoWidth()}×${videoHeight()}`);
+    }
+    if (fileSize() != null) items.push(formatFileSize(fileSize()!));
+    if (frameRate() > 0) items.push(`${frameRate().toFixed(2)} fps`);
+    return items;
+  });
+
+  const exportLabel = () => {
+    const pct = exportProgress();
+    if (pct == null) return "Exporting…";
+    const remaining = exportRemaining();
+    return remaining != null
+      ? `Exporting… ${pct}% · ~${formatClock(remaining)} left`
+      : `Exporting… ${pct}%`;
+  };
+
+  const registerVideo = (el: HTMLVideoElement) => {
+    videoRef = el;
+  };
+
+  const onKeyDown = (event: KeyboardEvent) => {
+    const target = event.target as HTMLElement | null;
+    if (
+      target &&
+      (target.tagName === "INPUT" ||
+        target.tagName === "SELECT" ||
+        target.tagName === "TEXTAREA" ||
+        target.isContentEditable)
+    ) {
+      return;
+    }
+    if (!videoPath()) return;
+    switch (event.key) {
+      case " ": {
+        event.preventDefault();
+        if (!videoRef) return;
+        if (videoRef.paused) void videoRef.play();
+        else videoRef.pause();
+        break;
+      }
+      case "ArrowLeft": {
+        event.preventDefault();
+        if (videoRef) {
+          videoRef.currentTime = Math.max(
+            0,
+            videoRef.currentTime - (event.shiftKey ? 1 : frameStep()),
+          );
+        }
+        break;
+      }
+      case "ArrowRight": {
+        event.preventDefault();
+        if (videoRef) {
+          videoRef.currentTime = Math.min(
+            duration(),
+            videoRef.currentTime + (event.shiftKey ? 1 : frameStep()),
+          );
+        }
+        break;
+      }
+      case "i":
+      case "I":
+        setSelectedStart(Math.min(currentTime(), selectedEnd()));
+        break;
+      case "o":
+      case "O":
+        setSelectedEnd(Math.max(currentTime(), selectedStart()));
+        break;
+      case "Escape":
+        if (showExportOptions()) toggleExportOptions();
+        break;
+    }
+  };
+
+  onMount(() => {
+    document.addEventListener("keydown", onKeyDown);
+    let unlistenDrop: (() => void) | undefined;
+    try {
+      getCurrentWebview()
+        .onDragDropEvent((event) => {
+          const type = event.payload.type;
+          if (type === "enter" || type === "over") {
+            setDragActive(true);
+          } else if (type === "drop") {
+            setDragActive(false);
+            const path = event.payload.paths[0];
+            if (path) void loadVideo(path);
+          } else if (type === "leave") {
+            setDragActive(false);
+          }
+        })
+        .then((fn) => {
+          unlistenDrop = fn;
+        })
+        .catch(() => {});
+    } catch {
+      // Not running inside a Tauri webview (e.g. plain browser dev).
+    }
+    onCleanup(() => {
+      document.removeEventListener("keydown", onKeyDown);
+      unlistenDrop?.();
+    });
+  });
+
   return (
-    <main class="app ff-stack" style={{ "--ff-stack-gap": "0" }}>
-      <div class="ff-topbar">
-        <div class="ff-topbar__start">
-          <button
-            class="ff-btn ff-btn--secondary"
-            onClick={handleCancel}
-            disabled={!videoPath() || exporting()}
-          >
-            Cancel
-          </button>
-        </div>
-        <div class="ff-topbar__end">
-          <button
-            class="ff-btn ff-btn--secondary"
-            onClick={() =>
-              setShowExportOptions((v) => {
-                const next = !v;
-                if (!next) setExportOptions({ ...DEFAULT_EXPORT_OPTIONS });
-                return next;
-              })
-            }
-            disabled={exporting()}
-            title="Export options"
-            style={{ "font-size": "18px" }}
-          >
-            ⚙
-          </button>
-          <button
-            class="ff-btn ff-btn--primary"
-            onClick={handleExport}
-            disabled={!canExport() || exporting()}
-          >
-            {exporting() ? "Exporting…" : "Export"}
-          </button>
-        </div>
-      </div>
-      {showExportOptions() && (
-        <div class="ff-export-options">
-          <label class="ff-export-options__field">
-            <span class="ff-text--tertiary ff-mono">Mode</span>
-            <select
-              class="ff-select"
-              value={exportOptions().mode}
-              onChange={(e) =>
-                setExportOptions((o) => ({
-                  ...o,
-                  mode: e.currentTarget.value as "copy" | "encode",
-                }))
-              }
-            >
-              <option value="copy">Stream copy (lossless)</option>
-              <option value="encode">Re-encode</option>
-            </select>
-          </label>
-          {exportOptions().mode === "encode" && (
-            <>
-              <label class="ff-export-options__field">
-                <span class="ff-text--tertiary ff-mono">Codec</span>
-                <select
-                  class="ff-select"
-                  value={exportOptions().codec}
-                  onChange={(e) =>
-                    setExportOptions((o) => ({
-                      ...o,
-                      codec: e.currentTarget.value as "h264" | "h265",
-                    }))
-                  }
-                >
-                  <option value="h264">H.264</option>
-                  <option value="h265">H.265</option>
-                </select>
-              </label>
-              <label class="ff-export-options__field">
-                <span class="ff-text--tertiary ff-mono">Bitrate</span>
-                <select
-                  class="ff-select"
-                  value={exportOptions().bitrate}
-                  onChange={(e) =>
-                    setExportOptions((o) => ({
-                      ...o,
-                      bitrate: e.currentTarget.value,
-                    }))
-                  }
-                >
-                  <option value="auto">Auto (CRF)</option>
-                  <option value="4000k">4 Mbps</option>
-                  <option value="8000k">8 Mbps</option>
-                  <option value="16000k">16 Mbps</option>
-                </select>
-              </label>
-              <label class="ff-export-options__field">
-                <span class="ff-text--tertiary ff-mono">Frame rate</span>
-                <select
-                  class="ff-select"
-                  value={exportOptions().frameRate ?? "source"}
-                  onChange={(e) =>
-                    setExportOptions((o) => ({
-                      ...o,
-                      frameRate:
-                        e.currentTarget.value === "source"
-                          ? null
-                          : Number(e.currentTarget.value),
-                    }))
-                  }
-                >
-                  <option value="source">Source</option>
-                  <option value="24">24 fps</option>
-                  <option value="30">30 fps</option>
-                  <option value="60">60 fps</option>
-                </select>
-              </label>
-              <label class="ff-export-options__field">
-                <span class="ff-text--tertiary ff-mono">Resolution</span>
-                <select
-                  class="ff-select"
-                  value={exportOptions().resolution}
-                  onChange={(e) =>
-                    setExportOptions((o) => ({
-                      ...o,
-                      resolution: e.currentTarget.value,
-                    }))
-                  }
-                >
-                  <option value="original">Original</option>
-                  <option value="2160p">2160p</option>
-                  <option value="1440p">1440p</option>
-                  <option value="1080p">1080p</option>
-                  <option value="720p">720p</option>
-                  <option value="480p">480p</option>
-                </select>
-              </label>
-            </>
-          )}
-        </div>
-      )}
-      {exportStatus() && (
-        <div
-          class="ff-status"
-          classList={{ "ff-status--error": exportStatus()!.isError }}
-        >
-          {exportStatus()!.message}
-        </div>
-      )}
-      {exporting() && (
-        <div class="ff-export-progress">
-          <span>
-            {exportProgress() != null
-              ? exportRemaining() != null
-                ? `Exporting… ${exportProgress()}% · ~${formatClock(exportRemaining()!)} left`
-                : `Exporting… ${exportProgress()}%`
-              : "Exporting…"}
-          </span>
-          <button
-            class="ff-btn ff-btn--secondary ff-btn--sm ff-btn--icon"
-            onClick={() => {
-              cancelRequested = true;
-              cancelExport().catch(() => {});
-              showExportStatus("Export cancelled");
-            }}
-            title="Cancel export"
-          >
-            ✕
-          </button>
-        </div>
-      )}
+    <main class="relative flex h-full min-h-[620px] w-full min-w-[840px] flex-col bg-bg text-fg">
+      <Topbar
+        hasVideo={!!videoPath()}
+        title={videoPath() ? fileName(videoPath()!) : "ffmpegcut"}
+        extension={videoPath() ? fileExt(videoPath()!) : ""}
+        meta={meta()}
+        exporting={exporting()}
+        canExport={canExport()}
+        optionsOpen={showExportOptions()}
+        options={exportOptions()}
+        onToggleOptions={toggleExportOptions}
+        onOptionsChange={(options) => setExportOptions(options)}
+        onReset={handleReset}
+        onCancel={handleCancel}
+        onExport={handleExport}
+      />
 
-      <div
-        class="ff-row"
-        style={{
-          "align-items": "flex-start",
-          "--ff-row-gap": "var(--ff-space-3)",
-          padding: "var(--ff-space-3) var(--ff-space-4) 0",
-        }}
-      >
-        <div style={{ flex: "1 1 auto", "min-width": 0 }}>
-          <div class="ff-preview" style={{ position: "relative" }}>
-            <div style={{ position: "relative" }}>
-              {videoPath() ? (
-                previewPath.loading ? (
-                  <div class="ff-preview__placeholder">
-                    <span class="ff-text--secondary">
-                      {previewProgress() != null
-                        ? `Preparing preview… ${previewProgress()}%`
-                        : "Preparing preview…"}
-                    </span>
-                  </div>
-                ) : previewPath.error ? (
-                  <div class="ff-preview__placeholder">
-                    <span class="ff-text--secondary">
-                      Couldn't preview this file: {String(previewPath.error)}
-                    </span>
-                  </div>
-                ) : (
-                  <video
-                    ref={videoRef!}
-                    class="ff-preview__video"
-                    src={videoUrl()}
-                    controls
-                    onLoadStart={() => setVideoLoading(true)}
-                    onCanPlay={() => setVideoLoading(false)}
-                    onError={() => setVideoLoading(false)}
-                    onLoadedMetadata={() => {
-                      const v = videoRef!;
-                      if (!v) return;
-                      setVideoWidth(v.videoWidth);
-                      setVideoHeight(v.videoHeight);
-                    }}
-                    onTimeUpdate={() => {
-                      const v = videoRef!;
-                      if (!v) return;
-                      setCurrentTime(v.currentTime);
-                    }}
-                  />
-                )
-              ) : (
-                <div class="ff-preview__placeholder">
-                  <button
-                    class="ff-btn ff-btn--primary ff-btn--lg"
-                    onClick={handleOpenVideo}
-                  >
-                    Add video
-                  </button>
-                </div>
-              )}
-              {videoLoading() && (
-                <div class="ff-preview__overlay">
-                  <span class="ff-text--secondary ff-mono">Loading…</span>
-                </div>
-              )}
-            </div>
-            <div class="ff-preview__caption">
-              <div
-                class="ff-row"
-                style={{
-                  "align-items": "baseline",
-                  "--ff-row-gap": "var(--ff-space-2)",
-                  "flex-wrap": "wrap",
-                  "font-size": "var(--ff-text-caption)",
-                }}
-              >
-                <span>{videoPath() ? fileName(videoPath()!) : "—"}</span>
-                <span class="ff-text--tertiary">·</span>
-                <span class="ff-text--secondary">
-                  {videoPath() ? fileExt(videoPath()!) : "—"}
-                </span>
-                <span class="ff-text--tertiary">·</span>
-                <span class="ff-text--secondary ff-mono">
-                  {videoPath()
-                    ? formatDuration(duration(), frameRate())
-                    : "00:00"}
-                </span>
-                <span class="ff-text--tertiary">·</span>
-                <span class="ff-text--secondary">
-                  {videoPath() && videoWidth() > 0 && videoHeight() > 0
-                    ? `${videoWidth()}×${videoHeight()}`
-                    : "—"}
-                </span>
-                <span class="ff-text--tertiary">·</span>
-                <span class="ff-text--secondary">
-                  {videoPath() && fileSize() != null
-                    ? formatFileSize(fileSize()!)
-                    : "—"}
-                </span>
-                <span class="ff-text--tertiary">·</span>
-                <span class="ff-text--secondary">
-                  {videoPath() && frameRate() > 0
-                    ? `${frameRate().toFixed(2)} fps`
-                    : "—"}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-
+      <Show when={exporting() || exportStatus()}>
         <div
-          class="ff-stack"
-          style={{
-            flex: "0 0 280px",
-            "--ff-stack-gap": "var(--ff-space-1)",
-            "padding-top": "var(--ff-space-1)",
-          }}
+          class="flex h-8 shrink-0 items-center gap-3 border-b border-line bg-surface/40 px-4"
+          role="status"
+          aria-live="polite"
         >
-          <div class="ff-segment-container">
-            <For each={segments()}>
-              {(seg) => {
-                const est = estimateBytes(seg.start, seg.end);
-                return (
-                  <div class="ff-segment">
-                    <span class="ff-segment__time ff-mono">
-                      {formatDuration(seg.start, frameRate())} —{" "}
-                      {formatDuration(seg.end, frameRate())}
-                    </span>
-                    {est != null && (
-                      <span class="ff-segment__size ff-mono">
-                        ~{formatFileSize(est)}
-                      </span>
-                    )}
-                    <button
-                      class="ff-btn ff-btn--tertiary ff-btn--sm ff-btn--icon"
-                      onClick={() => removeSegment(seg.id)}
-                      disabled={exporting()}
-                    >
-                      ✕
-                    </button>
-                  </div>
-                );
-              }}
-            </For>
-          </div>
-          {segments().length > 0 ? (
-            <span class="ff-text--secondary ff-mono">
-              {totalEstimate() != null
-                ? `Total: ~${formatFileSize(totalEstimate()!)}`
-                : "Total: —"}
-            </span>
-          ) : (
-            <span class="ff-text--secondary ff-mono">
-              Drag the timeline handles to set a range, then click "+ Add
-              segment" below the timeline
-            </span>
-          )}
-        </div>
-      </div>
-
-      <div
-        class="ff-stack"
-        style={{
-          padding: "var(--ff-space-4) var(--ff-space-4)",
-          "--ff-stack-gap": "var(--ff-space-2)",
-        }}
-      >
-        <div
-          class="ff-row"
-          style={{
-            "align-items": "center",
-            "justify-content": "space-between",
-            gap: "var(--ff-space-2)",
-          }}
-        >
-          <label class="ff-toggle">
-            <input
-              type="checkbox"
-              checked={keyframeSnap()}
-              onChange={(e) => setKeyframeSnap(e.currentTarget.checked)}
-              disabled={!videoPath() || exporting() || keyframes().length === 0}
+          <Show when={exporting()}>
+            <Progress
+              value={exportProgress()}
+              indeterminate={exportProgress() == null}
+              class="max-w-[240px]"
             />
-            <span class="ff-toggle__track" />
-            <span class="ff-text--secondary ff-mono">Snap to keyframes</span>
-          </label>
-          {keyframes().length === 0 && videoPath() && (
-            <span class="ff-text--tertiary" style={{ "font-size": "11px" }}>
-              no keyframe data for this file
+            <span class="font-mono text-caption text-fg-muted">
+              {exportLabel()}
             </span>
-          )}
-          <div class="ff-segment" style={{ margin: 0 }}>
-            <button
-              class="ff-btn ff-btn--tertiary ff-btn--sm"
-              onClick={handleReset}
-              disabled={!videoPath() || exporting()}
+            <Button
+              variant="ghost"
+              size="sm"
+              class="ml-auto"
+              onClick={handleCancelExport}
             >
-              Reset
-            </button>
+              <X class="h-3.5 w-3.5" /> Cancel
+            </Button>
+          </Show>
+          <Show when={exportStatus()}>
+            <span
+              class={cn(
+                "text-caption",
+                exportStatus()!.isError ? "text-danger" : "text-success",
+              )}
+            >
+              {exportStatus()!.message}
+            </span>
+          </Show>
+        </div>
+      </Show>
+
+      <div class="flex min-h-0 flex-1">
+        <section class="flex min-w-0 flex-1 flex-col p-3">
+          <Preview
+            hasVideo={!!videoPath()}
+            videoUrl={videoUrl()}
+            remuxLoading={previewPath.loading}
+            remuxError={
+              previewPath.error ? String(previewPath.error) : undefined
+            }
+            remuxProgress={previewProgress()}
+            videoLoading={videoLoading()}
+            dragActive={dragActive()}
+            registerVideo={registerVideo}
+            onOpen={handleOpenVideo}
+            onLoadedMetadata={(width, height) => {
+              setVideoWidth(width);
+              setVideoHeight(height);
+            }}
+            onTimeUpdate={setCurrentTime}
+            setVideoLoading={setVideoLoading}
+          />
+        </section>
+        <SegmentsRail
+          rows={rows()}
+          totalLabel={totalLabel()}
+          collapsed={railCollapsed()}
+          hoveredId={hoveredSegment()}
+          disabled={exporting()}
+          onToggleCollapse={() => setRailCollapsed((prev) => !prev)}
+          onRemove={removeSegment}
+          onHover={setHoveredSegment}
+        />
+      </div>
+
+      <footer class="flex shrink-0 flex-col gap-3 border-t border-line bg-surface/30 px-4 py-3">
+        <Show when={videoPath() && showKeyframeTip()}>
+          <div class="flex items-start gap-2 rounded-md border border-line bg-surface-raised/40 px-2.5 py-1.5">
+            <Info class="mt-px h-3.5 w-3.5 shrink-0 text-fg-subtle" />
+            <span class="text-caption text-fg-subtle">
+              Keyframes can be several seconds apart on some videos, so
+              snapping only allows cuts at those points — turn it off for finer
+              control.
+            </span>
+            <IconButton
+              label="Dismiss tip"
+              size="icon-sm"
+              variant="ghost"
+              class="ml-auto shrink-0"
+              onClick={() => setShowKeyframeTip(false)}
+            >
+              <X class="h-3 w-3" />
+            </IconButton>
+          </div>
+        </Show>
+
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <Toggle
+              checked={keyframeSnap()}
+              onChange={setKeyframeSnap}
+              label="Snap to keyframes"
+              disabled={
+                !videoPath() || exporting() || keyframes().length === 0
+              }
+            />
+            <Show when={keyframes().length === 0 && videoPath()}>
+              <span class="text-caption text-fg-disabled">
+                no keyframe data
+              </span>
+            </Show>
+          </div>
+          <div class="flex items-center gap-3">
+            <span class="font-mono text-caption text-fg-subtle">
+              {segments().length}{" "}
+              {segments().length === 1 ? "segment" : "segments"}
+            </span>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={addSegment}
+              disabled={!canAddSegment() || exporting()}
+            >
+              <Plus class="h-3.5 w-3.5" /> Add segment
+            </Button>
           </div>
         </div>
-        {videoPath() && showKeyframeTip() && (
-          <div class="ff-keyframe-tip">
-            <span class="ff-text--tertiary ff-mono">
-              Keyframes can be several seconds apart on some videos, so snapping
-              only allows cuts at those points — turn it off for finer control.
-            </span>
-            <button
-              class="ff-btn ff-btn--tertiary ff-btn--sm ff-btn--icon"
-              onClick={() => setShowKeyframeTip(false)}
-              title="Dismiss"
-            >
-              ✕
-            </button>
-          </div>
-        )}
+
         <Timeline
           duration={duration()}
           start={selectedStart()}
@@ -664,6 +559,7 @@ export default function Home() {
           keyframes={keyframes()}
           snapToKeyframes={keyframeSnap()}
           segments={segments()}
+          highlightId={hoveredSegment()}
           onChange={(start, end) => {
             setSelectedStart(start);
             setSelectedEnd(end);
@@ -673,21 +569,12 @@ export default function Home() {
           }}
           disabled={!videoPath() || duration() === 0}
         />
-        <div class="ff-row" style={{ "justify-content": "center" }}>
-          <div class="ff-segment" style={{ margin: 0 }}>
-            <button
-              class="ff-btn ff-btn--tertiary ff-btn--sm"
-              onClick={addSegment}
-              disabled={!canAddSegment() || exporting()}
-            >
-              + Add segment
-            </button>
-          </div>
-        </div>
-      </div>
-      <span class="ff-text--secondary ff-mono">
-        Some formats are converted for preview; these temporary files are deleted automatically when the app closes
-      </span>
+
+        <p class="text-caption text-fg-subtle">
+          Some formats are converted for preview; these temporary files are
+          deleted automatically when the app closes.
+        </p>
+      </footer>
     </main>
   );
 }

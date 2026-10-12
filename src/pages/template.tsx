@@ -1,189 +1,226 @@
-export default function Template() {
-  return (
-    <main class="app ff-stack" style={{ padding: "var(--ff-space-4)", "--ff-stack-gap": "var(--ff-space-6)" }}>
-      <a class="ff-btn ff-btn--tertiary ff-btn--sm" href="/">&larr; Home</a>
+import { createSignal, For, type JSX } from "solid-js";
+import { Download, Plus, Scissors, Star, Wand2 } from "lucide-solid";
+import { Button, IconButton } from "../components/ui/Button";
+import { Select } from "../components/ui/Select";
+import { Toggle } from "../components/ui/Toggle";
+import { Progress } from "../components/ui/Progress";
+import { ThemeToggle } from "../components/ui/ThemeToggle";
+import Timeline from "../components/Timeline";
 
-      <Section title="Buttons">
-        <div class="ff-stack" style={{ "--ff-stack-gap": "var(--ff-space-2)" }}>
-          <Row label="md">
-            <button class="ff-btn ff-btn--primary ff-btn--md">Primary</button>
-            <button class="ff-btn ff-btn--secondary ff-btn--md">Secondary</button>
-            <button class="ff-btn ff-btn--tertiary ff-btn--md">Tertiary</button>
-            <button class="ff-btn ff-btn--primary ff-btn--md" disabled>Disabled</button>
-            <button class="ff-btn ff-btn--md ff-btn--icon" aria-label="Icon">
-              <span aria-hidden="true">★</span>
-            </button>
-          </Row>
-          <Row label="sm">
-            <button class="ff-btn ff-btn--primary ff-btn--sm">Primary</button>
-            <button class="ff-btn ff-btn--secondary ff-btn--sm">Secondary</button>
-            <button class="ff-btn ff-btn--tertiary ff-btn--sm">Tertiary</button>
-            <button class="ff-btn ff-btn--primary ff-btn--sm" disabled>Disabled</button>
-            <button class="ff-btn ff-btn--sm ff-btn--icon" aria-label="Icon">
-              <span aria-hidden="true">★</span>
-            </button>
-          </Row>
-          <Row label="lg">
-            <button class="ff-btn ff-btn--primary ff-btn--lg">Primary</button>
-            <button class="ff-btn ff-btn--secondary ff-btn--lg">Secondary</button>
-            <button class="ff-btn ff-btn--tertiary ff-btn--lg">Tertiary</button>
-            <button class="ff-btn ff-btn--primary ff-btn--lg" disabled>Disabled</button>
-            <button class="ff-btn ff-btn--lg ff-btn--icon" aria-label="Icon">
-              <span aria-hidden="true">★</span>
-            </button>
-          </Row>
-          <div class="ff-btn-group">
-            <button class="ff-btn ff-btn--secondary">Cancel</button>
-            <button class="ff-btn ff-btn--primary">Confirm</button>
+const SWATCHES = [
+  "--ff-bg",
+  "--ff-surface",
+  "--ff-surface-raised",
+  "--ff-surface-overlay",
+  "--ff-fg",
+  "--ff-fg-muted",
+  "--ff-fg-subtle",
+  "--ff-fg-disabled",
+  "--ff-line",
+  "--ff-line-strong",
+  "--ff-accent",
+  "--ff-accent-hover",
+  "--ff-accent-press",
+  "--ff-success",
+  "--ff-danger",
+  "--ff-range-fill",
+  "--ff-range-handle",
+];
+
+export default function Template() {
+  const [on, setOn] = createSignal(true);
+  const [mode, setMode] = createSignal("copy");
+
+  return (
+    <main class="mx-auto flex max-w-3xl flex-col gap-8 p-6">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-accent/15 text-accent">
+            <Scissors class="h-4 w-4" />
+          </div>
+          <div class="flex flex-col leading-tight">
+            <span class="text-headline font-medium">Style guide</span>
+            <span class="text-caption text-fg-subtle">
+              ffmpegcut design tokens & primitives
+            </span>
           </div>
         </div>
+        <div class="flex items-center gap-2">
+          <ThemeToggle />
+          <a class="text-caption text-fg-muted hover:text-fg" href="/">
+            &larr; Back to editor
+          </a>
+        </div>
+      </div>
+
+      <Section title="Buttons">
+        <Row label="md">
+          <Button variant="primary">Primary</Button>
+          <Button variant="secondary">Secondary</Button>
+          <Button variant="ghost">Ghost</Button>
+          <Button variant="danger">Danger</Button>
+          <Button variant="primary" disabled>
+            Disabled
+          </Button>
+          <IconButton label="Icon">
+            <Star class="h-4 w-4" />
+          </IconButton>
+        </Row>
+        <Row label="sm">
+          <Button variant="primary" size="sm">
+            Primary
+          </Button>
+          <Button variant="secondary" size="sm">
+            Secondary
+          </Button>
+          <Button variant="ghost" size="sm">
+            Ghost
+          </Button>
+          <IconButton label="Icon" size="icon-sm">
+            <Star class="h-3.5 w-3.5" />
+          </IconButton>
+        </Row>
+        <Row label="lg">
+          <Button variant="primary" size="lg">
+            <Download class="h-4 w-4" /> Export
+          </Button>
+          <Button variant="secondary" size="lg">
+            <Plus class="h-4 w-4" /> Add segment
+          </Button>
+          <Button variant="ghost" size="lg">
+            <Wand2 class="h-4 w-4" /> Auto
+          </Button>
+        </Row>
+      </Section>
+
+      <Section title="Controls">
+        <Row label="toggle">
+          <Toggle
+            checked={on()}
+            onChange={setOn}
+            label="Snap to keyframes"
+          />
+          <Toggle
+            checked={false}
+            onChange={() => {}}
+            label="Disabled"
+            disabled
+          />
+        </Row>
+        <Row label="select">
+          <div class="w-44">
+            <Select
+              value={mode()}
+              onChange={(e) => setMode(e.currentTarget.value)}
+            >
+              <option value="copy">Stream copy</option>
+              <option value="encode">Re-encode</option>
+            </Select>
+          </div>
+        </Row>
       </Section>
 
       <Section title="Progress">
-        <div class="ff-stack" style={{ "--ff-stack-gap": "var(--ff-space-3)" }}>
-          <div>
-            <Label>determinate · 42%</Label>
-            <div class="ff-progress" style={{ "--progress": "0.42" }}>
-              <div class="ff-progress__fill" />
-            </div>
-          </div>
-          <div>
-            <Label>lg · 80%</Label>
-            <div class="ff-progress ff-progress--lg" style={{ "--progress": "0.8" }}>
-              <div class="ff-progress__fill" />
-            </div>
-          </div>
-          <div>
-            <Label>indeterminate</Label>
-            <div class="ff-progress ff-progress--indeterminate">
-              <div class="ff-progress__fill" />
-            </div>
-          </div>
-        </div>
-      </Section>
-
-      <Section title="Preview">
-        <div class="ff-preview" style={{ "max-width": "480px" }}>
-          <div
-            class="ff-preview__video"
-            style={{ display: "flex", "align-items": "center", "justify-content": "center", color: "var(--ff-text-tertiary)" }}
-          >
-            16:9 preview
-          </div>
-          <div class="ff-preview__caption">caption · filename.mp4</div>
-        </div>
-      </Section>
-
-      <Section title="Top bar">
-        <div class="ff-topbar" style={{ "border-radius": "var(--ff-radius-md)", border: "1px solid var(--ff-border)" }}>
-          <div class="ff-topbar__start">
-            <button class="ff-btn ff-btn--primary">Export</button>
-          </div>
-          <div class="ff-topbar__end">
-            <button class="ff-btn ff-btn--secondary">Cancel</button>
-          </div>
-        </div>
+        <Field label="determinate · 42%">
+          <Progress value={0.42} />
+        </Field>
+        <Field label="determinate · 80%">
+          <Progress value={0.8} />
+        </Field>
+        <Field label="indeterminate">
+          <Progress indeterminate />
+        </Field>
       </Section>
 
       <Section title="Timeline">
-        <div class="ff-stack" style={{ "--ff-stack-gap": "var(--ff-space-2)" }}>
-          <div
-            class="ff-timeline"
-            style={{ "--range-start": "0.2", "--range-end": "0.7" }}
-          >
-            <div class="ff-timeline__track" />
-            <div class="ff-timeline__range" />
-            <div class="ff-timeline__handle ff-timeline__handle--start" />
-            <div class="ff-timeline__handle ff-timeline__handle--end" />
-          </div>
-          <div class="ff-row" style={{ "justify-content": "space-between" }}>
-            <span class="ff-timeline__time">00:00</span>
-            <span class="ff-timeline__time">00:42</span>
-            <span class="ff-timeline__time">01:00</span>
-          </div>
-        </div>
+        <Timeline
+          duration={60}
+          start={12}
+          end={42}
+          currentTime={27}
+          frameRate={24}
+          segments={[{ id: "a", start: 8, end: 18 }]}
+          onChange={() => {}}
+          onSeek={() => {}}
+        />
       </Section>
 
       <Section title="Type ramp">
-        <div class="ff-stack" style={{ "--ff-stack-gap": "var(--ff-space-1)" }}>
-          <p style={{ "font-size": "var(--ff-text-headline)" }}>Headline · 16px</p>
-          <p style={{ "font-size": "var(--ff-text-callout)" }}>Callout · 14px</p>
-          <p style={{ "font-size": "var(--ff-text-body)" }}>Body · 13px</p>
-          <p style={{ "font-size": "var(--ff-text-caption)" }}>Caption · 11px</p>
-          <p class="ff-text--secondary" style={{ "font-size": "var(--ff-text-body)" }}>Secondary text</p>
-          <p class="ff-text--tertiary" style={{ "font-size": "var(--ff-text-body)" }}>Tertiary text</p>
-          <p class="ff-text--disabled" style={{ "font-size": "var(--ff-text-body)", color: "var(--ff-text-disabled)" }}>Disabled text</p>
-          <p class="ff-mono">00:00:00.000 · mono</p>
-        </div>
+        <p class="text-headline">Headline · 16px</p>
+        <p class="text-callout">Callout · 14px</p>
+        <p class="text-body">Body · 13px</p>
+        <p class="text-caption">Caption · 11px</p>
+        <p class="text-body text-fg-muted">Muted text</p>
+        <p class="text-body text-fg-subtle">Subtle text</p>
+        <p class="text-body text-fg-disabled">Disabled text</p>
+        <p class="font-mono text-caption text-fg-muted">00:00:00.000 · mono</p>
       </Section>
 
       <Section title="Spacing scale">
-        <div class="ff-row" style={{ "align-items": "flex-end", "--ff-row-gap": "var(--ff-space-3)" }}>
-          {[1, 2, 3, 4, 5, 6, 8, 10, 12].map((n) => (
-            <div class="ff-stack" style={{ "align-items": "center", "--ff-stack-gap": "var(--ff-space-1)" }}>
-              <div style={{ width: `var(--ff-space-${n})`, height: "16px", "background-color": "var(--ff-accent)", "border-radius": "var(--ff-radius-sm)" }} />
-              <span class="ff-mono">{n}</span>
-            </div>
-          ))}
+        <div class="flex items-end gap-3">
+          <For each={[1, 2, 3, 4, 5, 6, 8, 10, 12]}>
+            {(n) => (
+              <div class="flex flex-col items-center gap-1">
+                <div
+                  class="rounded-sm bg-accent"
+                  style={{ width: `${n * 4}px`, height: "16px" }}
+                />
+                <span class="font-mono text-caption text-fg-subtle">{n}</span>
+              </div>
+            )}
+          </For>
         </div>
       </Section>
 
       <Section title="Color tokens">
-        <div class="ff-stack" style={{ "--ff-stack-gap": "var(--ff-space-2)" }}>
-          <Swatch var="--ff-bg" />
-          <Swatch var="--ff-surface" />
-          <Swatch var="--ff-surface-raised" />
-          <Swatch var="--ff-surface-overlay" />
-          <Swatch var="--ff-text" />
-          <Swatch var="--ff-text-secondary" />
-          <Swatch var="--ff-text-tertiary" />
-          <Swatch var="--ff-text-disabled" />
-          <Swatch var="--ff-border" />
-          <Swatch var="--ff-border-strong" />
-          <Swatch var="--ff-accent" />
-          <Swatch var="--ff-accent-hover" />
-          <Swatch var="--ff-accent-press" />
-          <Swatch var="--ff-success" />
-          <Swatch var="--ff-danger" />
-          <Swatch var="--ff-range-fill" />
-          <Swatch var="--ff-range-handle" />
+        <div class="flex flex-col gap-2">
+          <For each={SWATCHES}>
+            {(token) => (
+              <div class="flex items-center gap-2">
+                <div
+                  class="h-6 w-16 rounded-sm border border-line"
+                  style={{ "background-color": `var(${token})` }}
+                />
+                <span class="font-mono text-caption text-fg-muted">{token}</span>
+              </div>
+            )}
+          </For>
         </div>
       </Section>
     </main>
   );
 }
 
-function Section(props: { title: string; children: any }) {
+function Section(props: { title: string; children: JSX.Element }) {
   return (
-    <section class="ff-stack" style={{ "--ff-stack-gap": "var(--ff-space-3)" }}>
-      <h2 style={{ "font-size": "var(--ff-text-headline)", "font-weight": "var(--ff-weight-medium)" }}>
-        {props.title}
-      </h2>
+    <section class="flex flex-col gap-3">
+      <div class="flex items-center gap-2">
+        <h2 class="text-body font-medium tracking-wide text-fg-subtle uppercase">
+          {props.title}
+        </h2>
+        <span class="h-px flex-1 bg-line" />
+      </div>
       {props.children}
     </section>
   );
 }
 
-function Row(props: { label: string; children: any }) {
+function Row(props: { label: string; children: JSX.Element }) {
   return (
-    <div class="ff-row" style={{ "align-items": "center", "--ff-row-gap": "var(--ff-space-3)" }}>
-      <span class="ff-mono" style={{ width: "32px" }}>{props.label}</span>
-      <div class="ff-row" style={{ "flex-wrap": "wrap", "--ff-row-gap": "var(--ff-space-2)" }}>
-        {props.children}
-      </div>
+    <div class="flex items-center gap-3">
+      <span class="w-16 shrink-0 font-mono text-caption text-fg-subtle">
+        {props.label}
+      </span>
+      <div class="flex flex-wrap items-center gap-2">{props.children}</div>
     </div>
   );
 }
 
-function Label(props: { children: any }) {
-  return <p class="ff-mono ff-text--tertiary" style={{ "margin-bottom": "var(--ff-space-1)" }}>{props.children}</p>;
-}
-
-function Swatch(props: { var: string }) {
+function Field(props: { label: string; children: JSX.Element }) {
   return (
-    <div class="ff-row" style={{ "--ff-row-gap": "var(--ff-space-2)" }}>
-      <div style={{ width: "60px", height: "24px", "background-color": `var(${props.var})`, "border-radius": "var(--ff-radius-sm)", border: "1px solid var(--ff-border)" }} />
-      <span class="ff-mono">{props.var}</span>
+    <div class="flex flex-col gap-1.5">
+      <span class="font-mono text-caption text-fg-subtle">{props.label}</span>
+      {props.children}
     </div>
   );
 }

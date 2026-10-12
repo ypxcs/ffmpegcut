@@ -9,12 +9,15 @@ A small cross-platform desktop app for cutting video clips fast. Powered by Taur
 ## Features
 
 - Two-handle timeline to pick an in / out point, with frame-accurate snapping and an optional snap-to-keyframes toggle
+- Drag and drop a video onto the window to open it, or use the native dialog
+- Keyboard shortcuts: Space play/pause, ← / → step one frame (Shift for one second), I/O set in/out at the playhead
+- Dark, light, or system theme (persisted), and a collapsible segments rail that stays in sync with the timeline
 - Snap to keyframes toggle (on by default): aligns the timeline handles and playhead to the file's keyframes, falling back to frame snapping when a file has no keyframe data
 - Multiple cuts in one pass — add as many segments as you want, export once
 - Native open and save dialogs
 - Stream-copy output (no quality loss, very fast)
 - Optional re-encode export with codec (H.264/H.265), bitrate, frame rate, and resolution controls
-- Export settings panel (gear button): codec, bitrate, fps, and resolution, resetting to lossless defaults when closed
+- Export settings popover (gear button): codec, bitrate, fps, and resolution, resetting to lossless defaults when closed
 - Export progress line during any export (%, ~time left on re-encode; stream copy flashes a brief "Exporting…"), with a ✕ to cancel and clean up temp files
 - Estimated output size shown per segment and as a total, updating live with export settings
 - Single binary app on macOS and Windows
@@ -88,7 +91,7 @@ Note: the app is unsigned. Windows SmartScreen will warn on first launch.
 1. Pick a video with the native file dialog.
 2. Drag the two timeline handles (full-width below the preview) to set a range. Click **+ Add segment** below the timeline to add it; repeat for as many cuts as you want.
 3. Click **Export** in the topbar, choose where to save, and `ffmpegcut` runs `ffmpeg` once with the `concat` demuxer — every segment is stitched in a single stream-copy pass. Use the gear button next to Export to opt into re-encoding with codec, bitrate, frame rate, and resolution settings; re-encoding shows a progress line (`Exporting… % · ~time left`) with a ✕ cancel button.
-4. Use **Reset** or **Cancel** in the topbar to clear the selection or unload the video.
+4. Use **Reset** or **Close** in the header to clear the selection or unload the video. Theme, drag-and-drop, and keyboard shortcuts are described in the feature list above.
 
 ## Tech stack
 
@@ -102,6 +105,7 @@ Note: the app is unsigned. Windows SmartScreen will warn on first launch.
 
 - [Tauri 2](https://tauri.app/) (Rust) — desktop shell, sidecar process
 - [Solid 1.9](https://www.solidjs.com/) + TypeScript — reactive UI
+- [Tailwind CSS 4](https://tailwindcss.com/) + [tailwind-variants](https://tailwind-variants.org/) + [lucide-solid](https://lucide.dev/) — styling, primitives, icons
 - [Vite 6](https://vitejs.dev/) — dev server / bundler
 - [bun](https://bun.sh/) — package manager
 - [ffmpeg](https://ffmpeg.org/) / [ffprobe](https://ffmpeg.org/ffprobe.html) — bundled, used in stream-copy and re-encode modes
