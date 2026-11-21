@@ -17,8 +17,6 @@ interface TimelineProps {
   frameRate?: number;
   onSeek?: (time: number) => void;
   segments?: Segment[];
-  keyframes?: number[];
-  snapToKeyframes?: boolean;
   highlightId?: string | null;
 }
 
@@ -63,23 +61,13 @@ export default function Timeline(props: TimelineProps) {
       : (props.currentTime / props.duration) * 100,
   );
 
-  const valueFromEvent = (event: PointerEvent, snapKeyframes = true): number => {
+  const valueFromEvent = (event: PointerEvent): number => {
     const rect = trackRef.getBoundingClientRect();
     const ratio = Math.max(
       0,
       Math.min(1, (event.clientX - rect.left) / rect.width),
     );
     const value = ratio * props.duration;
-    if (
-      snapKeyframes &&
-      props.snapToKeyframes &&
-      props.keyframes &&
-      props.keyframes.length > 0
-    ) {
-      return props.keyframes.reduce((best, keyframe) =>
-        Math.abs(keyframe - value) < Math.abs(best - value) ? keyframe : best,
-      );
-    }
     if (props.frameRate && props.frameRate > 0) {
       return Math.round(value * props.frameRate) / props.frameRate;
     }
@@ -132,7 +120,7 @@ export default function Timeline(props: TimelineProps) {
     const el = event.currentTarget as HTMLElement;
     el.setPointerCapture(event.pointerId);
     const seek = (pointerEvent: PointerEvent) =>
-      props.onSeek?.(valueFromEvent(pointerEvent, false));
+      props.onSeek?.(valueFromEvent(pointerEvent));
     seek(event);
     const onMove = (moveEvent: PointerEvent) => seek(moveEvent);
     const onUp = () => {
@@ -181,6 +169,18 @@ export default function Timeline(props: TimelineProps) {
 
   return (
     <div class="flex flex-col gap-1.5">
+      <div class="flex items-center justify-between">
+        <span class="font-mono text-caption text-fg-subtle">
+          {formatTime(0, props.frameRate)}
+        </span>
+        <span class="font-mono text-caption text-fg">
+          {formatTime(props.currentTime, props.frameRate)}
+        </span>
+        <span class="font-mono text-caption text-fg-subtle">
+          {formatTime(props.duration, props.frameRate)}
+        </span>
+      </div>
+
       <div
         ref={trackRef}
         class={cn(
@@ -251,23 +251,6 @@ export default function Timeline(props: TimelineProps) {
           />
         </Show>
       </div>
-
-      <div class="flex items-center justify-between">
-        <span class="font-mono text-caption text-fg-subtle">00:00</span>
-        <span class="font-mono text-caption text-fg-muted">
-          {formatTime(displayStart(), props.frameRate)} —{" "}
-          {formatTime(displayEnd(), props.frameRate)}
-        </span>
-        <span class="font-mono text-caption text-fg-subtle">
-          {formatTime(props.duration, props.frameRate)}
-        </span>
-      </div>
-
-      <Show when={props.frameRate && props.frameRate > 0}>
-        <span class="self-center font-mono text-[9px] text-fg-disabled">
-          HH:MM:SS:FF
-        </span>
-      </Show>
     </div>
   );
 }

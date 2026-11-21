@@ -1,9 +1,15 @@
 @import "tailwindcss";
 
-@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+@font-face {
+  font-family: "Manrope Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url("@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2")
+    format("woff2-variations");
+}
 
-:root,
-[data-theme="dark"] {
+:root {
   --ff-bg: #1e1e1e;
   --ff-surface: #2a2a2a;
   --ff-surface-raised: #383838;
@@ -29,34 +35,6 @@
   --ff-range-handle: #f5f5f5;
 
   color-scheme: dark;
-}
-
-[data-theme="light"] {
-  --ff-bg: #ececef;
-  --ff-surface: #ffffff;
-  --ff-surface-raised: #ececef;
-  --ff-surface-overlay: #e1e1e6;
-
-  --ff-fg: #1c1c1e;
-  --ff-fg-muted: #4a4a4f;
-  --ff-fg-subtle: #74747a;
-  --ff-fg-disabled: #a8a8ad;
-
-  --ff-line: #d9d9de;
-  --ff-line-strong: #c2c2c8;
-
-  --ff-accent: #2f6fed;
-  --ff-accent-hover: #4a83f5;
-  --ff-accent-press: #2558c9;
-  --ff-on-accent: #ffffff;
-
-  --ff-success: #1f9d55;
-  --ff-danger: #d9403a;
-
-  --ff-range-fill: #bcd3f7;
-  --ff-range-handle: #1d4ed8;
-
-  color-scheme: light;
 }
 
 @theme inline {
@@ -90,7 +68,7 @@
   --radius-xl: var(--ff-radius-xl);
   --radius-pill: var(--ff-radius-pill);
 
-  --font-sans: var(--ff-font-system);
+  --font-sans: var(--ff-font-sans);
   --font-mono: var(--ff-font-mono);
 
   --text-caption: var(--ff-text-caption);
@@ -104,8 +82,8 @@
 }
 
 :root {
-  --ff-font-system: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI",
-    Roboto, system-ui, sans-serif;
+  --ff-font-sans: "Manrope Variable", -apple-system, BlinkMacSystemFont,
+    "SF Pro Text", "Segoe UI", Roboto, system-ui, sans-serif;
   --ff-font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
     monospace;
 
@@ -144,10 +122,15 @@
     margin: 0;
   }
 
+  html,
+  body {
+    overscroll-behavior: none;
+  }
+
   body {
     background-color: var(--ff-bg);
     color: var(--ff-fg);
-    font-family: var(--ff-font-system);
+    font-family: var(--ff-font-sans);
     font-size: var(--ff-text-body);
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;

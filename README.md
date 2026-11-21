@@ -22,10 +22,11 @@
 
 ## Features
 
-- Two-handle timeline with frame-accurate snapping and an optional snap-to-keyframes toggle
+- Two-handle timeline with frame-accurate snapping
+- Playback controls under the timeline: play/pause, frame step, keyframe step, and set in/out at the playhead
 - Drag-and-drop or native file dialog to open a video
 - Keyboard shortcuts: Space play/pause, ← / → frame-step (Shift = 1s), I/O set in/out
-- Dark / light / system theme, and a collapsible segments rail synced with the timeline
+- Dark-only UI, and a collapsible segments rail synced with the timeline
 - Multiple cuts in one pass — add as many segments as you want, export once
 - Stream-copy output (no quality loss, very fast), or optional re-encode (H.264/H.265, bitrate, fps, resolution) with a progress line and cancel
 - Live per-segment and total output size estimates

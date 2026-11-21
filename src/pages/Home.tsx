@@ -8,7 +8,6 @@ import {
 } from "solid-js";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import Info from "lucide-solid/icons/info";
 import Plus from "lucide-solid/icons/plus";
 import X from "lucide-solid/icons/x";
 import {
@@ -28,12 +27,12 @@ import {
 import Timeline, { type Segment } from "../components/Timeline";
 import Topbar from "../components/editor/Topbar";
 import Preview from "../components/editor/Preview";
+import TransportControls from "../components/editor/TransportControls";
 import SegmentsRail, {
   type SegmentRow,
 } from "../components/editor/SegmentsRail";
-import { Button, IconButton } from "../components/ui/Button";
+import { Button } from "../components/ui/Button";
 import { Progress } from "../components/ui/Progress";
-import { Toggle } from "../components/ui/Toggle";
 import { cn } from "../lib/cn";
 import {
   fileName,
@@ -74,13 +73,12 @@ export default function Home() {
   const [fileSize, setFileSize] = createSignal<number | null>(null);
   const [frameRate, setFrameRate] = createSignal(0);
   const [keyframes, setKeyframes] = createSignal<number[]>([]);
-  const [keyframeSnap, setKeyframeSnap] = createSignal(true);
-  const [showKeyframeTip, setShowKeyframeTip] = createSignal(true);
   const [segments, setSegments] = createSignal<Segment[]>([]);
   const [previewProgress, setPreviewProgress] = createSignal<number | null>(
     null,
   );
   const [videoLoading, setVideoLoading] = createSignal(false);
+  const [playing, setPlaying] = createSignal(false);
   const [exportProgress, setExportProgress] = createSignal<number | null>(null);
   const [exportRemaining, setExportRemaining] = createSignal<number | null>(
     null,
@@ -135,6 +133,7 @@ export default function Home() {
       setFrameRate(fps);
       setKeyframes(kf);
       setCurrentTime(0);
+      setPlaying(false);
     } catch (e) {
       alert(`Could not open video: ${e}`);
     }
@@ -167,6 +166,7 @@ export default function Home() {
     setKeyframes([]);
     setSegments([]);
     setPreviewProgress(null);
+    setPlaying(false);
   };
 
   const handleExport = async () => {
@@ -326,6 +326,59 @@ export default function Home() {
     videoRef = el;
   };
 
+  const seekTo = (time: number) => {
+    const clamped = Math.max(0, Math.min(duration(), time));
+    if (videoRef) videoRef.currentTime = clamped;
+    setCurrentTime(clamped);
+  };
+
+  const togglePlay = () => {
+    if (!videoRef) return;
+    if (videoRef.paused) void videoRef.play();
+    else videoRef.pause();
+  };
+
+  const nudge = (delta: number) => {
+    if (!videoRef) return;
+    videoRef.pause();
+    seekTo(videoRef.currentTime + delta);
+  };
+
+  const stepFrame = (direction: -1 | 1) => {
+    nudge(direction * frameStep());
+  };
+
+  const stepKeyframe = (direction: -1 | 1) => {
+    if (!videoRef) return;
+    const list = keyframes();
+    if (list.length === 0) return;
+    videoRef.pause();
+    const now = videoRef.currentTime;
+    const epsilon = 0.001;
+    let target: number;
+    if (direction === 1) {
+      target = list.find((k) => k > now + epsilon) ?? list[list.length - 1];
+    } else {
+      let found: number | undefined;
+      for (let i = list.length - 1; i >= 0; i--) {
+        if (list[i] < now - epsilon) {
+          found = list[i];
+          break;
+        }
+      }
+      target = found ?? list[0];
+    }
+    seekTo(target);
+  };
+
+  const setInToPlayhead = () => {
+    setSelectedStart(Math.min(currentTime(), selectedEnd()));
+  };
+
+  const setOutToPlayhead = () => {
+    setSelectedEnd(Math.max(currentTime(), selectedStart()));
+  };
+
   const onKeyDown = (event: KeyboardEvent) => {
     const target = event.target as HTMLElement | null;
     if (
@@ -341,38 +394,26 @@ export default function Home() {
     switch (event.key) {
       case " ": {
         event.preventDefault();
-        if (!videoRef) return;
-        if (videoRef.paused) void videoRef.play();
-        else videoRef.pause();
+        togglePlay();
         break;
       }
       case "ArrowLeft": {
         event.preventDefault();
-        if (videoRef) {
-          videoRef.currentTime = Math.max(
-            0,
-            videoRef.currentTime - (event.shiftKey ? 1 : frameStep()),
-          );
-        }
+        nudge(event.shiftKey ? -1 : -frameStep());
         break;
       }
       case "ArrowRight": {
         event.preventDefault();
-        if (videoRef) {
-          videoRef.currentTime = Math.min(
-            duration(),
-            videoRef.currentTime + (event.shiftKey ? 1 : frameStep()),
-          );
-        }
+        nudge(event.shiftKey ? 1 : frameStep());
         break;
       }
       case "i":
       case "I":
-        setSelectedStart(Math.min(currentTime(), selectedEnd()));
+        setInToPlayhead();
         break;
       case "o":
       case "O":
-        setSelectedEnd(Math.max(currentTime(), selectedStart()));
+        setOutToPlayhead();
         break;
       case "Escape":
         if (showExportOptions()) toggleExportOptions();
@@ -411,7 +452,7 @@ export default function Home() {
   });
 
   return (
-    <main class="relative flex h-full min-h-[620px] w-full min-w-[840px] flex-col bg-bg text-fg">
+    <main class="relative flex h-full w-full flex-col overflow-hidden bg-bg text-fg">
       <Topbar
         hasVideo={!!videoPath()}
         title={videoPath() ? fileName(videoPath()!) : "ffmpegcut"}
@@ -466,7 +507,7 @@ export default function Home() {
       </Show>
 
       <div class="flex min-h-0 flex-1">
-        <section class="flex min-w-0 flex-1 flex-col p-3">
+        <section class="flex min-w-0 flex-1 flex-col">
           <Preview
             hasVideo={!!videoPath()}
             videoUrl={videoUrl()}
@@ -484,6 +525,8 @@ export default function Home() {
               setVideoHeight(height);
             }}
             onTimeUpdate={setCurrentTime}
+            onPlay={() => setPlaying(true)}
+            onPause={() => setPlaying(false)}
             setVideoLoading={setVideoLoading}
           />
         </section>
@@ -500,43 +543,37 @@ export default function Home() {
       </div>
 
       <footer class="flex shrink-0 flex-col gap-3 border-t border-line bg-surface/30 px-4 py-3">
-        <Show when={videoPath() && showKeyframeTip()}>
-          <div class="flex items-start gap-2 rounded-md border border-line bg-surface-raised/40 px-2.5 py-1.5">
-            <Info class="mt-px h-3.5 w-3.5 shrink-0 text-fg-subtle" />
-            <span class="text-caption text-fg-subtle">
-              Keyframes can be several seconds apart on some videos, so
-              snapping only allows cuts at those points — turn it off for finer
-              control.
-            </span>
-            <IconButton
-              label="Dismiss tip"
-              size="icon-sm"
-              variant="ghost"
-              class="ml-auto shrink-0"
-              onClick={() => setShowKeyframeTip(false)}
-            >
-              <X class="h-3 w-3" />
-            </IconButton>
-          </div>
-        </Show>
+        <Timeline
+          duration={duration()}
+          start={selectedStart()}
+          end={selectedEnd()}
+          currentTime={currentTime()}
+          frameRate={frameRate()}
+          segments={segments()}
+          highlightId={hoveredSegment()}
+          onChange={(start, end) => {
+            setSelectedStart(start);
+            setSelectedEnd(end);
+          }}
+          onSeek={seekTo}
+          disabled={!videoPath() || duration() === 0}
+        />
 
-        <div class="flex items-center justify-between gap-3">
-          <div class="flex items-center gap-3">
-            <Toggle
-              checked={keyframeSnap()}
-              onChange={setKeyframeSnap}
-              label="Snap to keyframes"
-              disabled={
-                !videoPath() || exporting() || keyframes().length === 0
-              }
+        <div class="relative flex h-8 items-center justify-between gap-3">
+          <div class="absolute left-1/2 -translate-x-1/2">
+            <TransportControls
+              playing={playing()}
+              hasVideo={!!videoPath()}
+              hasKeyframes={keyframes().length > 0}
+              disabled={exporting()}
+              onTogglePlay={togglePlay}
+              onStepFrame={stepFrame}
+              onStepKeyframe={stepKeyframe}
+              onSetIn={setInToPlayhead}
+              onSetOut={setOutToPlayhead}
             />
-            <Show when={keyframes().length === 0 && videoPath()}>
-              <span class="text-caption text-fg-disabled">
-                no keyframe data
-              </span>
-            </Show>
           </div>
-          <div class="flex items-center gap-3">
+          <div class="ml-auto flex items-center gap-3">
             <span class="font-mono text-caption text-fg-subtle">
               {segments().length}{" "}
               {segments().length === 1 ? "segment" : "segments"}
@@ -551,26 +588,6 @@ export default function Home() {
             </Button>
           </div>
         </div>
-
-        <Timeline
-          duration={duration()}
-          start={selectedStart()}
-          end={selectedEnd()}
-          currentTime={currentTime()}
-          frameRate={frameRate()}
-          keyframes={keyframes()}
-          snapToKeyframes={keyframeSnap()}
-          segments={segments()}
-          highlightId={hoveredSegment()}
-          onChange={(start, end) => {
-            setSelectedStart(start);
-            setSelectedEnd(end);
-          }}
-          onSeek={(time) => {
-            if (videoRef) videoRef.currentTime = time;
-          }}
-          disabled={!videoPath() || duration() === 0}
-        />
 
         <p class="text-caption text-fg-subtle">
           Some formats are converted for preview; these temporary files are

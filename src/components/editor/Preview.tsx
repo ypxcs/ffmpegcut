@@ -17,6 +17,8 @@ interface PreviewProps {
   onOpen: () => void;
   onLoadedMetadata: (width: number, height: number) => void;
   onTimeUpdate: (time: number) => void;
+  onPlay: () => void;
+  onPause: () => void;
   setVideoLoading: (loading: boolean) => void;
 }
 
@@ -24,7 +26,7 @@ export default function Preview(props: PreviewProps) {
   return (
     <div
       class={cn(
-        "relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-xl border bg-black",
+        "relative flex min-h-0 flex-1 items-center justify-center overflow-hidden border bg-black",
         props.dragActive
           ? "border-accent ring-2 ring-accent/50"
           : "border-line",
@@ -60,6 +62,9 @@ export default function Preview(props: PreviewProps) {
             onTimeUpdate={(event) =>
               props.onTimeUpdate(event.currentTarget.currentTime)
             }
+            onPlay={() => props.onPlay()}
+            onPause={() => props.onPause()}
+            onEnded={() => props.onPause()}
           />
         </Show>
       </Show>

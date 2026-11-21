@@ -1,12 +1,10 @@
 import { Show } from "solid-js";
 import Download from "lucide-solid/icons/download";
 import RotateCcw from "lucide-solid/icons/rotate-ccw";
-import Scissors from "lucide-solid/icons/scissors";
 import Settings from "lucide-solid/icons/settings";
 import X from "lucide-solid/icons/x";
 import type { ExportOptions } from "../../lib/tauri";
 import { Button, IconButton } from "../ui/Button";
-import { ThemeToggle } from "../ui/ThemeToggle";
 import ExportOptionsPanel from "./ExportOptionsPanel";
 
 interface TopbarProps {
@@ -29,9 +27,6 @@ export default function Topbar(props: TopbarProps) {
   return (
     <header class="relative z-20 flex h-[52px] shrink-0 items-center gap-3 border-b border-line bg-surface/50 px-4">
       <div class="flex min-w-0 flex-1 items-center gap-3">
-        <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent/15 text-accent">
-          <Scissors class="h-4 w-4" />
-        </div>
         <div class="flex min-w-0 flex-col leading-tight">
           <div class="flex items-center gap-2">
             <span class="truncate text-body font-medium text-fg">
@@ -59,7 +54,6 @@ export default function Topbar(props: TopbarProps) {
       </div>
 
       <div class="relative z-30 flex shrink-0 items-center gap-1.5">
-        <ThemeToggle />
         <Show when={props.hasVideo}>
           <div class="mx-1 h-5 w-px bg-line" />
           <Button

@@ -8,7 +8,6 @@ import { Button, IconButton } from "../components/ui/Button";
 import { Select } from "../components/ui/Select";
 import { Toggle } from "../components/ui/Toggle";
 import { Progress } from "../components/ui/Progress";
-import { ThemeToggle } from "../components/ui/ThemeToggle";
 import Timeline from "../components/Timeline";
 
 const SWATCHES = [
@@ -50,7 +49,6 @@ export default function Template() {
           </div>
         </div>
         <div class="flex items-center gap-2">
-          <ThemeToggle />
           <a class="text-caption text-fg-muted hover:text-fg" href="/">
             &larr; Back to editor
           </a>
@@ -102,7 +100,7 @@ export default function Template() {
           <Toggle
             checked={on()}
             onChange={setOn}
-            label="Snap to keyframes"
+            label="Enabled"
           />
           <Toggle
             checked={false}

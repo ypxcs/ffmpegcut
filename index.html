@@ -5,30 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#1e1e1e" />
     <title>ffmpegcut</title>
-    <script>
-      (function () {
-        try {
-          var pref = localStorage.getItem("ffmpegcut.theme") || "system";
-          var dark =
-            pref === "dark" ||
-            (pref === "system" &&
-              window.matchMedia("(prefers-color-scheme: dark)").matches);
-          document.documentElement.setAttribute(
-            "data-theme",
-            dark ? "dark" : "light",
-          );
-        } catch (e) {}
-      })();
-    </script>
     <style>
       html,
       body {
         margin: 0;
         background-color: #1e1e1e;
-      }
-      html[data-theme="light"],
-      html[data-theme="light"] body {
-        background-color: #ececef;
       }
     </style>
   </head>
