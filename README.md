@@ -18,12 +18,12 @@
 
 ## Preview
 
-<img src="preview/preview_s.png" alt="ffmpegcut preview">
+<img src="preview/preview_s.png" alt="ffmpegcut on launch, with an empty preview, timeline, and playback controls">
 
 ## Features
 
-- Two-handle timeline with frame-accurate snapping
-- Playback controls under the timeline: play/pause, frame step, keyframe step, and set in/out at the playhead
+- Two-handle timeline with frame snapping and a live playhead timecode
+- Playback controls under the timeline: play/pause, previous/next frame, previous/next keyframe, and Set in / Set out
 - Drag-and-drop or native file dialog to open a video
 - Keyboard shortcuts: Space play/pause, ← / → frame-step (Shift = 1s), I/O set in/out
 - Dark-only UI, and a collapsible segments rail synced with the timeline
@@ -55,7 +55,7 @@ bun run tauri dev
 
 ### macOS (automated)
 
-Run the **release** workflow (Actions → *release* → *Run workflow*); it builds, ad-hoc signs, and attaches `ffmpegcut-macos-aarch64.app.zip`.
+Update `version` in `src-tauri/tauri.conf.json` (for example, `0.2.0`) and push that commit. Run the **release** workflow (Actions → *release* → *Run workflow*) on that branch. It builds and ad-hoc signs the app, then creates the matching GitHub release (for example, `v0.2.0`) and attaches `ffmpegcut-macos-aarch64.app.zip`. Use a new version for each release; the workflow won't overwrite an existing tag.
 
 **First launch:** the app is ad-hoc signed (not notarized), so allow it once — right-click the app → **Open** → **Open**, or **System Settings → Privacy & Security → Open Anyway**.
 
@@ -71,7 +71,10 @@ Place `ffmpeg`/`ffprobe` (e.g. from [BtbN FFmpeg-Builds](https://github.com/BtbN
 
 ## How it works
 
-Open a video, set an in/out range on the timeline, add more segments with **+ Add segment**, then **Export** — ffmpeg cuts every segment in a single `concat` stream-copy pass. Use the gear to re-encode instead.
+1. Click **Add video** or drop a video onto the editor.
+2. Drag the timeline handles to mark the range, or move the playhead and click **Set in** or **Set out**. The arrow buttons step by frame, and the diamond buttons jump to the previous or next keyframe when keyframe data is available.
+3. Click **Add segment** to save the range. Repeat for each clip you want to keep.
+4. Click **Export** to combine the saved segments into one file. Stream copy is the default and can cut at nearby keyframes rather than the exact selected frame. Use the gear to choose **Re-encode** for more precise cuts.
 
 ## License
 
